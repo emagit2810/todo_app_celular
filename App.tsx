@@ -2084,8 +2084,139 @@ function App() {
         />
       )}
 
-      {/* Top-right controls */}
-      <div className="fixed top-4 right-4 z-[70] flex items-start gap-2">
+
+      {/* Mobile Service Controls - Footer */}
+      <div className="fixed bottom-4 left-4 right-4 z-[60] flex flex-col gap-2 sm:hidden">
+        <div className="relative">
+          <div className="flex flex-col gap-1">
+            <button
+              onClick={() => void handleWakeServices('manual')}
+              disabled={wakeInFlight}
+              className="px-2 py-1.5 rounded-lg bg-emerald-700 text-white hover:bg-emerald-600 disabled:opacity-60 disabled:cursor-not-allowed text-[10px] font-medium w-full"
+              title="Enviar ping a Fast API y N8N"
+            >
+              {wakeInFlight ? 'Despertando...' : 'Despertar servicio'}
+            </button>
+            <button
+              onClick={() => void runSyncCycle('manual_button')}
+              disabled={syncInFlight}
+              className="px-2 py-1.5 rounded-lg bg-indigo-700 text-white hover:bg-indigo-600 disabled:opacity-60 disabled:cursor-not-allowed text-[10px] font-medium w-full"
+              title="Sincronizar ahora con Neon"
+            >
+              {syncInFlight ? 'Sync...' : 'Sync ahora'}
+            </button>
+            <button
+              onClick={() => setIsServicePanelOpen(prev => !prev)}
+              className="px-2 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 text-slate-200 hover:bg-slate-800 text-[10px] font-medium w-full"
+              title="Abrir panel de servicio"
+            >
+              {isServicePanelOpen ? 'Ocultar' : 'Detalle'}
+            </button>
+          </div>
+
+          {isServicePanelOpen && (
+            <div className="bottom-full mb-2 left-0 right-0 w-full rounded-xl border border-slate-800 bg-slate-900/95 shadow-2xl p-3 max-h-64 overflow-y-auto">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs uppercase tracking-wider text-slate-400">Service Wake</p>
+                  <p className="text-sm text-slate-200">Fast API + N8N</p>
+                </div>
+                <button
+                  onClick={() => setIsServicePanelOpen(false)}
+                  className="text-xs text-slate-500 hover:text-white"
+                >
+                  Cerrar
+                </button>
+              </div>
+
+              <label className="mt-3 flex items-center gap-2 text-xs text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={autoWakeEnabled}
+                  onChange={(e) => setAutoWakeEnabled(e.target.checked)}
+                />
+                <span>
+                  Auto-ping cada {Math.max(1, Math.round(SERVICE_WAKE_INTERVAL_MS / MS_HOUR))}h (solo visible)
+                </span>
+              </label>
+
+              <div className="mt-2 text-xs text-slate-400">
+                <p>
+                  Siguiente intento: <span className="text-slate-200">{nextAutoWakeLabel}</span>
+                </p>
+                {nextAutoWakeAt && autoWakeEnabled && (
+                  <p className="text-[11px] text-slate-500">{formatWakeAttempt(nextAutoWakeAt)}</p>
+                )}
+              </div>
+
+              <p className="mt-2 text-[10px] text-slate-500">
+                Modo no-cors: "enviado" confirma dispatch, no estado HTTP de healthz.
+              </p>
+
+              <div className="mt-2 rounded-lg border border-slate-800 bg-slate-950/40 p-2 text-xs text-slate-400">
+                <p>
+                  Sync Neon: <span className="text-slate-200">{syncInFlight ? 'running' : 'idle'}</span>
+                </p>
+                <p>
+                  queue_size: <span className="text-slate-200">{syncStats.queueSize}</span>
+                </p>
+                <p>
+                  sync_errors: <span className="text-slate-200">{syncStats.syncErrors}</span>
+                </p>
+                <p>
+                  sync_latency: <span className="text-slate-200">{syncStats.lastSyncLatencyMs ?? '-'}ms</span>
+                </p>
+                {syncStats.lastError && (
+                  <p className="text-rose-300 break-words">
+                    last_error: {syncStats.lastError}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-3 max-h-32 overflow-y-auto space-y-2">
+                {wakeHistory.length === 0 && (
+                  <p className="text-xs text-slate-500">Sin intentos todavia.</p>
+                )}
+                {wakeHistory.map((entry, idx) => (
+                  <div
+                    key={`${entry.attemptedAt}-${entry.trigger}-${idx}`}
+                    className="rounded-lg border border-slate-800 bg-slate-950/40 p-2"
+                  >
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span
+                        className={`uppercase tracking-wide ${
+                          entry.trigger === 'manual' ? 'text-emerald-300' : 'text-indigo-300'
+                        }`}
+                      >
+                        {entry.trigger}
+                      </span>
+                      <span className="text-slate-500">{formatWakeAttempt(entry.attemptedAt)}</span>
+                    </div>
+                    <div className="mt-2 space-y-1">
+                      {entry.results.map((result) => (
+                        <div
+                          key={`${entry.attemptedAt}-${result.serviceId}`}
+                          className="flex items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="text-slate-300">{result.serviceLabel}</span>
+                          <span className={result.status === 'sent' ? 'text-emerald-300' : 'text-rose-300'}>
+                            {result.status === 'sent'
+                              ? `enviado (${result.durationMs}ms)`
+                              : `error (${result.error || 'network_error'})`}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Desktop Service Controls - Top Right */}
+      <div className="fixed top-4 right-4 z-[70] flex items-start gap-2 max-sm:hidden">
         <div className="relative">
           <div className="flex items-center gap-2">
             <button
@@ -2212,84 +2343,6 @@ function App() {
             </div>
           )}
         </div>
-
-        <div className="relative">
-          <button
-            onClick={toggleNotificationCenter}
-            className="relative p-2 rounded-full bg-slate-900/80 border border-slate-800 hover:bg-slate-800 transition-colors"
-            title="Notifications"
-          >
-            <BellIcon className="w-5 h-5 text-slate-200" />
-            {weeklyUnreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-                {weeklyUnreadCount}
-              </span>
-            )}
-          </button>
-
-          {notificationCenterOpen && (
-            <div className="mt-2 w-80 max-h-96 overflow-y-auto rounded-xl border border-slate-800 bg-slate-900/95 shadow-2xl p-3">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-xs uppercase tracking-wider text-slate-400">Notificaciones</p>
-                <button
-                  onClick={closeNotificationCenter}
-                  className="text-slate-500 hover:text-white text-xs"
-                >
-                  Cerrar
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2 mb-3">
-                {([
-                  { id: 'today', label: 'Hoy' },
-                  { id: 'tomorrow', label: 'Manana' },
-                  { id: 'week', label: '7 dias' },
-                ] as Array<{ id: NotificationFilter; label: string }>).map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setNotificationFilter(tab.id)}
-                    className={`px-2 py-1 rounded-full text-[11px] border transition-colors ${
-                      notificationFilter === tab.id
-                        ? 'bg-indigo-500/20 text-indigo-200 border-indigo-500/40'
-                        : 'border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-500'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              {filteredNotifications.length === 0 && (
-                <p className="text-sm text-slate-500">Sin notificaciones para esta vista.</p>
-              )}
-
-              {filteredNotifications.map(item => (
-                <div
-                  key={item.id}
-                  className={`border border-slate-800 rounded-lg p-2 mb-2 last:mb-0 bg-slate-950/40 ${
-                    item.read ? 'opacity-60' : ''
-                  }`}
-                >
-                  <label className="flex items-start gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={item.read}
-                      onChange={() => toggleNotificationRead(item)}
-                      className="mt-1"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-slate-200 break-words">{item.message}</p>
-                      <div className="flex items-center gap-2 text-[10px] text-slate-500 mt-1">
-                        <span className="uppercase tracking-wide">{getNotificationSourceLabel(item.source)}</span>
-                        <span>{formatSchedule(item.scheduledAt)}</span>
-                      </div>
-                    </div>
-                  </label>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       </div>
 
       {/* Sidebar Navigation */}
@@ -2303,16 +2356,97 @@ function App() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 overflow-y-auto p-6 pt-12 scroll-smooth">
+      <main className="flex-1 overflow-y-auto p-6 pt-12 scroll-smooth sm:pt-12 md:pt-12 lg:pt-12 xl:pt-12">
            {/* Page Title (dynamic based on view) */}
            {viewMode === ViewMode.LIST && (
                <div className="max-w-3xl mx-auto mb-8">
-                   <h2 className="text-3xl font-bold text-white mb-1 bg-gradient-to-r from-primary-400 to-indigo-400 bg-clip-text text-transparent inline-block">
-                       todo app
-                   </h2>
-                   <p className="text-slate-400 text-sm">
-                       {filterPriority === 'ALL' ? 'lista de tareas con calendario y programacion' : `Showing ${filterPriority} Priority Tasks`}
-                   </p>
+                   <div className="flex items-center justify-between mb-2">
+                       <div>
+                           <h2 className="text-3xl font-bold text-white mb-1 bg-gradient-to-r from-primary-400 to-indigo-400 bg-clip-text text-transparent inline-block">
+                               todo app
+                           </h2>
+                           <p className="text-slate-400 text-sm">
+                               {filterPriority === 'ALL' ? 'lista de tareas con calendario y programacion' : `Showing ${filterPriority} Priority Tasks`}
+                           </p>
+                       </div>
+                       <div className="relative">
+                           <button
+                               onClick={toggleNotificationCenter}
+                               className="relative p-2 rounded-full bg-slate-900/80 border border-slate-800 hover:bg-slate-800 transition-colors"
+                               title="Notifications"
+                           >
+                               <BellIcon className="w-5 h-5 text-slate-200" />
+                               {weeklyUnreadCount > 0 && (
+                                   <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                                       {weeklyUnreadCount}
+                                   </span>
+                               )}
+                           </button>
+
+                           {notificationCenterOpen && (
+                               <div className="absolute top-full mt-2 right-0 w-80 max-h-96 overflow-y-auto rounded-xl border border-slate-800 bg-slate-900/95 shadow-2xl p-3 z-[80]">
+                                   <div className="flex items-center justify-between mb-2">
+                                       <p className="text-xs uppercase tracking-wider text-slate-400">Notificaciones</p>
+                                       <button
+                                           onClick={closeNotificationCenter}
+                                           className="text-slate-500 hover:text-white text-xs"
+                                       >
+                                           Cerrar
+                                       </button>
+                                   </div>
+
+                                   <div className="flex items-center gap-2 mb-3">
+                                       {([
+                                           { id: 'today', label: 'Hoy' },
+                                           { id: 'tomorrow', label: 'Manana' },
+                                           { id: 'week', label: '7 dias' },
+                                       ] as Array<{ id: NotificationFilter; label: string }>).map((tab) => (
+                                           <button
+                                               key={tab.id}
+                                               onClick={() => setNotificationFilter(tab.id)}
+                                               className={`px-2 py-1 rounded-full text-[11px] border transition-colors ${
+                                                   notificationFilter === tab.id
+                                                       ? 'bg-indigo-500/20 text-indigo-200 border-indigo-500/40'
+                                                       : 'border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-500'
+                                               }`}
+                                           >
+                                               {tab.label}
+                                           </button>
+                                       ))}
+                                   </div>
+
+                                   {filteredNotifications.length === 0 && (
+                                       <p className="text-sm text-slate-500">Sin notificaciones para esta vista.</p>
+                                   )}
+
+                                   {filteredNotifications.map(item => (
+                                       <div
+                                           key={item.id}
+                                           className={`border border-slate-800 rounded-lg p-2 mb-2 last:mb-0 bg-slate-950/40 ${
+                                               item.read ? 'opacity-60' : ''
+                                           }`}
+                                       >
+                                           <label className="flex items-start gap-2 cursor-pointer">
+                                               <input
+                                                   type="checkbox"
+                                                   checked={item.read}
+                                                   onChange={() => toggleNotificationRead(item)}
+                                                   className="mt-1"
+                                               />
+                                               <div className="flex-1 min-w-0">
+                                                   <p className="text-sm text-slate-200 break-words">{item.message}</p>
+                                                   <div className="flex items-center gap-2 text-[10px] text-slate-500 mt-1">
+                                                       <span className="uppercase tracking-wide">{getNotificationSourceLabel(item.source)}</span>
+                                                       <span>{formatSchedule(item.scheduledAt)}</span>
+                                                   </div>
+                                               </div>
+                                           </label>
+                                       </div>
+                                   ))}
+                               </div>
+                           )}
+                       </div>
+                   </div>
                </div>
            )}
 

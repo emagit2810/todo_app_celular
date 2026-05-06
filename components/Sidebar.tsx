@@ -111,7 +111,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Toggle Button */}
       <button 
         onClick={() => setIsCollapsed(!isCollapsed)}
-        className="absolute -right-3 top-8 bg-slate-800 border border-slate-700 text-slate-400 hover:text-white p-1 rounded-full shadow-lg z-10"
+        className="absolute -right-3 top-8 bg-slate-800 border border-slate-700 text-slate-400 hover:text-white p-1 rounded-full shadow-lg z-50 sm:z-10 md:z-10 lg:z-10 xl:z-10"
       >
         {isCollapsed ? <ChevronRightIcon className="w-4 h-4" /> : <ChevronLeftIcon className="w-4 h-4" />}
       </button>
