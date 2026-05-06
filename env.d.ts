@@ -3,7 +3,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_GEMINI_API_KEY: string;
-  readonly VITE_DATABASE_URL: string;
+  readonly VITE_DATABASE_URL?: string;
   readonly VITE_SYNC_USER_TOKEN?: string;
   readonly VITE_SYNC_INTERVAL_MS?: string;
   readonly VITE_SYNC_MAX_RETRIES?: string;

@@ -1,4 +1,4 @@
-import sql from '../src/lib/db';
+import sql, { isRemoteDatabaseConfigured } from '../src/lib/db';
 import * as localDb from './db';
 import { SyncQueueItem, SyncStatsSnapshot, SyncStoreName } from '../types';
 
@@ -610,6 +610,17 @@ export const forceSyncNow = async (reason: string = 'manual') => {
   const changedStores = new Set<SyncStoreName>();
 
   try {
+    if (!isRemoteDatabaseConfigured) {
+      updateStats({
+        queueSize: 0,
+        lastSyncLatencyMs: Date.now() - startedAt,
+        lastSyncAt: Date.now(),
+        lastError: 'remote_sync_disabled',
+      });
+      console.info('[sync:disabled]', { reason, missing: 'VITE_DATABASE_URL' });
+      return { changedStores, stats: getSyncStatsSnapshot() };
+    }
+
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       updateStats({
         lastSyncLatencyMs: Date.now() - startedAt,
