@@ -13,6 +13,7 @@ import * as db from './services/db';
 import { sendReminder, sendDailyTopNow, tryOpenWhatsAppLink, syncDailyTopSnapshot, type DailyTopTaskSnapshot } from './services/reminderService';
 import { wakeServices, type WakeBatchResult, type WakeTrigger } from './services/serviceWakeService';
 import { forceSyncNow, getSyncStatsSnapshot, SYNC_INTERVAL_MS } from './services/backendSyncService';
+import { applyStaticSeedIfNeeded } from './services/staticSeedService';
 import { Toast } from './components/Toast';
 import { VoiceDictation } from './components/VoiceDictation';
 import { buildMedicineAlerts } from './utils/medicineAlerts';
@@ -278,6 +279,8 @@ function App() {
   useEffect(() => {
     const loadData = async () => {
         try {
+            await applyStaticSeedIfNeeded();
+
             // Load Todos
             const loadedTodos = await db.getAll('todos');
             setTodos(loadedTodos.sort((a, b) => b.createdAt - a.createdAt));
