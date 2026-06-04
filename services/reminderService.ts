@@ -1,7 +1,7 @@
 // Safely access environment variables to prevent crashes if import.meta.env is undefined
 
 // Updated to the specific API URL provided
-const API_URL = (import.meta as any)?.env?.VITE_API_URL || 'https://fast-api-v.onrender.com';
+const API_URL = (import.meta as any)?.env?.VITE_API_URL || 'https://fast-api-v-r6s0.onrender.com';
 // Updated to the specific Bearer Token provided
 const API_BEARER_TOKEN = (import.meta as any)?.env?.VITE_API_BEARER_TOKEN || '';
 

@@ -7,22 +7,20 @@ Ubicacion: `C:\Users\Lenovo\OneDrive\Desktop\chatbot\todo_app1\todo-mobile`
 - Fuente de verdad en Neon/Postgres.
 - Cola offline local + reintento lineal + reconciliacion Last Write Wins (LWW).
 
-## Arquitectura
-React
-?
-Neon driver (`@neondatabase/serverless`)
-?
-Postgres (Neon)
+## Arquitectura fase 1
+React/PWA
+-> FastAPI backend (`/v1/sync/*`)
+-> Neon/Postgres
 
 ## Estado local por navegador
 - Cada navegador tiene memoria local (IndexedDB + localStorage).
-- El token temporal de usuario esta en `localStorage` (`todo_mobile_sync_user_token`).
-- Para compartir estado entre dispositivos en el prototipo, usar el mismo token (`VITE_SYNC_USER_TOKEN` o `?u=TOKEN`).
+- Fase 1 usa token temporal de backend (`VITE_SYNC_AUTH_TOKEN`).
+- Fase 2 debe reemplazar ese token visible por login Google/Gmail y Google ID token.
 
 ## Fuente de verdad
-- `sync_items` en Neon guarda tareas, notas, carpetas, gastos y medicinas.
-- `sync_attachments` guarda blobs base64 de adjuntos.
+- `sync_items` en Neon guarda tareas, notas recientes, carpetas, gastos y medicinas.
 - `sync_operations_dedupe` evita aplicar operaciones duplicadas por `op_id`.
+- Adjuntos/imagenes no se guardan como base64 en Postgres durante fase 1; deben ir a R2/S3.
 
 ## Sincronizacion incremental
 ```sql
@@ -35,6 +33,10 @@ ORDER BY updated_at ASC;
 
 ## SLA objetivo
 - Intervalo default: 30s (`VITE_SYNC_INTERVAL_MS=30000`).
+
+## Reglas actuales
+- Notas: solo creadas o editadas en los ultimos 92 dias (`VITE_NOTE_SYNC_WINDOW_DAYS` / `TODO_SYNC_NOTE_WINDOW_DAYS`).
+- Conflictos: Last Write Wins por `client_updated_at`.
 
 ## Metricas expuestas
 - `queue_size`

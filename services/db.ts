@@ -392,20 +392,6 @@ export const putAttachmentBlob = async (id: string, blob: Blob, options?: DbWrit
     blob,
     createdAt: Date.now(),
   });
-
-  if (!options?.skipSyncQueue) {
-    await enqueueSyncOperation(
-      'attachments',
-      id,
-      'upsert',
-      {
-        id,
-        size: blob.size,
-        type: blob.type || 'application/octet-stream',
-      },
-      Date.now()
-    );
-  }
 };
 
 export const getAttachmentBlob = async (id: string): Promise<Blob | null> => {
@@ -423,10 +409,6 @@ export const deleteAttachmentBlob = async (id: string, options?: DbWriteOptions)
     throw new Error(ATTACHMENT_DB_UNAVAILABLE);
   }
   await db.delete('attachments', id);
-
-  if (!options?.skipSyncQueue) {
-    await enqueueSyncOperation('attachments', id, 'delete', undefined, Date.now());
-  }
 };
 
 export const listPendingSyncQueue = async () => {

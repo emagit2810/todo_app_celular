@@ -61,8 +61,7 @@ export default defineConfig({
           {
             urlPattern: ({ url }) =>
               url.hostname.includes('fast-api') ||
-              url.hostname.includes('render.com') ||
-              url.hostname.includes('neon.tech'),
+              url.hostname.includes('render.com'),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'todo-mobile-api',

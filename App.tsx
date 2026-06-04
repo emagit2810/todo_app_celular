@@ -12,7 +12,7 @@ import { Sidebar } from './components/Sidebar';
 import * as db from './services/db';
 import { sendReminder, sendDailyTopNow, tryOpenWhatsAppLink, syncDailyTopSnapshot, type DailyTopTaskSnapshot } from './services/reminderService';
 import { wakeServices, type WakeBatchResult, type WakeTrigger } from './services/serviceWakeService';
-import { forceSyncNow, getSyncStatsSnapshot, SYNC_INTERVAL_MS } from './services/neonSyncService';
+import { forceSyncNow, getSyncStatsSnapshot, SYNC_INTERVAL_MS } from './services/backendSyncService';
 import { Toast } from './components/Toast';
 import { VoiceDictation } from './components/VoiceDictation';
 import { buildMedicineAlerts } from './utils/medicineAlerts';
