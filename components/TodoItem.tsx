@@ -146,37 +146,37 @@ export const TodoItem: React.FC<TodoItemProps> = ({
     <div
       data-drop-scope="todo"
       data-drop-id={todo.id}
-      className={`group bg-slate-800/50 hover:bg-slate-800 p-4 rounded-xl border transition-all duration-200 mb-4 shadow-sm ${
+      className={`group w-full min-w-0 bg-slate-800/50 hover:bg-slate-800 p-3 rounded-xl border transition-all duration-200 mb-4 shadow-sm sm:p-4 max-sm:mb-0 max-sm:rounded-none max-sm:border-x-0 max-sm:border-t-0 max-sm:border-slate-800 max-sm:bg-transparent max-sm:p-4 max-sm:shadow-none max-sm:hover:bg-slate-900/40 ${
         isDropTarget
           ? 'border-indigo-400 ring-2 ring-indigo-400/70'
           : 'border-slate-700/50 hover:border-slate-600'
       }`}
     >
       {/* Top Row: Title, Priority, Complexity */}
-      <div className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-3 flex-1">
+      <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
             {/* Main Checkbox */}
             <button
               onClick={() => onUpdate({ ...todo, completed: !todo.completed })}
               className={`
-                flex-shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors duration-200 mt-0.5
+                flex-shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors duration-200 mt-0.5 max-sm:h-7 max-sm:w-7
                 ${todo.completed 
                   ? 'bg-green-500 border-green-500' 
-                  : 'border-slate-500 hover:border-primary-500'
+                  : 'border-slate-500 hover:border-primary-500 max-sm:border-rose-400'
                 }
               `}
             >
               {todo.completed && <CheckIcon className="w-4 h-4 text-white" />}
             </button>
 
-            <div className="flex flex-col w-full">
-                <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex min-w-0 w-full flex-col">
+                <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
                     {/* Title */}
                     <input 
                         type="text"
                         value={todo.text}
                         onChange={(e) => onUpdate({ ...todo, text: e.target.value })}
-                        className={`bg-transparent border-none focus:outline-none text-lg font-medium w-full sm:w-auto flex-1 ${todo.completed ? 'line-through text-slate-500' : 'text-slate-100'}`}
+                        className={`min-w-0 flex-[1_1_100%] bg-transparent border-none focus:outline-none text-base font-medium sm:flex-1 sm:text-lg max-sm:text-xl max-sm:leading-snug ${todo.completed ? 'line-through text-slate-500' : 'text-slate-100'}`}
                     />
                     
                     {/* Complexity Counter */}
@@ -201,7 +201,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
                     {/* Priority Flag */}
                     <button 
                         onClick={cyclePriority}
-                        className={`flex items-center gap-1 text-xs font-medium hover:bg-slate-700 px-2 py-1 rounded transition-colors border border-transparent hover:border-slate-600 ${getPriorityColor(todo.priority || 'P4')}`}
+                        className={`flex items-center gap-1 rounded border border-transparent px-2 py-1 text-xs font-medium transition-colors hover:bg-slate-700 hover:border-slate-600 max-sm:hidden ${getPriorityColor(todo.priority || 'P4')}`}
                         title="Change priority"
                     >
                         <FlagIcon className="w-3.5 h-3.5" />
@@ -210,7 +210,18 @@ export const TodoItem: React.FC<TodoItemProps> = ({
                 </div>
 
                 {/* Date Row */}
-                <div className="flex items-center gap-2 mt-1">
+                {todo.description && (
+                    <p className="mt-1 line-clamp-1 text-sm text-slate-500 sm:hidden">
+                        {todo.description}
+                    </p>
+                )}
+                {todo.dueDate && (
+                    <p className="mt-1 flex items-center gap-1 text-sm text-rose-300 sm:hidden">
+                        <ClockIcon className="h-4 w-4" />
+                        {new Date(todo.dueDate).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })}
+                    </p>
+                )}
+                <div className="flex items-center gap-2 mt-1 max-sm:hidden">
                     <ClockIcon className="w-3 h-3 text-slate-500" />
                     <input 
                         type="date"
@@ -223,7 +234,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
           </div>
           
           {/* Actions */}
-           <div className="flex items-center gap-1">
+           <div className="flex shrink-0 items-center gap-1 max-sm:hidden">
                 <button 
                     onClick={handleSpeak}
                     disabled={isPlaying}
@@ -241,7 +252,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
       </div>
 
       {/* Description Section */}
-      <div className="mt-3 pl-9">
+      <div className="mt-3 pl-0 max-sm:hidden sm:pl-9">
           <div className="relative">
             <textarea
                 value={todo.description || ''}
@@ -253,7 +264,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
       </div>
 
       {/* Subtasks Section */}
-      <div className="mt-3 pl-9">
+      <div className="mt-3 pl-0 max-sm:hidden sm:pl-9">
          <div className="space-y-2">
             {(todo.subtasks || []).map((step, index) => (
                 <div key={step.id} className="flex items-center gap-3 group/sub">
@@ -301,7 +312,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
 
       {/* Linked Notes Section */}
       {linkedNotes.length > 0 && (
-        <div className="mt-3 pl-9">
+        <div className="mt-3 pl-0 max-sm:hidden sm:pl-9">
           <div className="flex flex-wrap gap-2">
             {linkedNotes.map((note) => (
               <div
@@ -310,8 +321,8 @@ export const TodoItem: React.FC<TodoItemProps> = ({
                 onClick={() => onOpenNote?.(note.id)}
               >
                 <DocumentIcon className="w-3 h-3 text-indigo-400" />
-                <span>{note.title}</span>
-                <span className="text-slate-500">({getFolderName(note.folderId)})</span>
+                <span className="max-w-[10rem] truncate">{note.title}</span>
+                <span className="max-w-[8rem] truncate text-slate-500">({getFolderName(note.folderId)})</span>
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -328,7 +339,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
       )}
 
       {/* Link Note Button */}
-      <div className="mt-3 pl-9">
+      <div className="mt-3 pl-0 max-sm:hidden sm:pl-9">
         <button
           onClick={() => setIsLinkPickerOpen(!isLinkPickerOpen)}
           className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1"
@@ -364,8 +375,8 @@ export const TodoItem: React.FC<TodoItemProps> = ({
                     className="w-full text-left text-xs text-slate-300 hover:bg-slate-700 rounded px-2 py-1 flex items-center gap-1"
                   >
                     <DocumentIcon className="w-3 h-3 text-indigo-400" />
-                    <span>{note.title}</span>
-                    <span className="text-slate-500">({getFolderName(note.folderId)})</span>
+                    <span className="min-w-0 truncate">{note.title}</span>
+                    <span className="shrink-0 text-slate-500">({getFolderName(note.folderId)})</span>
                   </button>
                 ))}
             </div>

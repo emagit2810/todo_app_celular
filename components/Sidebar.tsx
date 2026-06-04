@@ -1,7 +1,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { ViewMode, Priority, NoteDoc, NoteFolder } from '../types';
-import { ListBulletIcon, BrainIcon, PillIcon, BanknotesIcon, ChevronLeftIcon, ChevronRightIcon, FlagIcon, CalendarIcon, DocumentIcon, ChevronDownIcon, FolderIcon } from './Icons';
+import { ListBulletIcon, BrainIcon, PillIcon, BanknotesIcon, ChevronLeftIcon, ChevronRightIcon, FlagIcon, CalendarIcon, DocumentIcon, ChevronDownIcon, FolderIcon, SyncIcon } from './Icons';
 
 interface SidebarProps {
   currentView: ViewMode;
@@ -78,6 +78,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         id: ViewMode.CALENDAR,
         label: 'Calendar',
         icon: CalendarIcon,
+    },
+    {
+        id: ViewMode.SYNC,
+        label: 'Sync',
+        icon: SyncIcon,
     },
     {
       id: ViewMode.BRAINSTORM,

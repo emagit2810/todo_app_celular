@@ -105,6 +105,7 @@ export enum ViewMode {
   MEDICINES = 'MEDICINES',
   EXPENSES = 'EXPENSES',
   NOTES = 'NOTES',
+  SYNC = 'SYNC',
 }
 
 export interface AudioConfig {
