@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Todo, ViewMode, Medicine, Expense, Priority, Subtask, NoteDoc, NoteFolder, AppNotification, AttachmentMeta, SyncStoreName } from './types';
 import { TodoItem } from './components/TodoItem';
 import { brainstormTasks } from './services/geminiService';
-import { PlusIcon, BrainIcon, ArrowsExpandIcon, ArrowsCollapseIcon, FlagIcon, BellIcon, ClockIcon, DocumentIcon, XMarkIcon } from './components/Icons';
+import { PlusIcon, BrainIcon, ArrowsExpandIcon, ArrowsCollapseIcon, FlagIcon, BellIcon, ClockIcon, DocumentIcon, XMarkIcon, ListBulletIcon, CalendarIcon, PillIcon, BanknotesIcon, SyncIcon } from './components/Icons';
 import { MedicinePanel } from './components/MedicinePanel';
 import { ExpensesPanel } from './components/ExpensesPanel';
 import { CalendarPanel } from './components/CalendarPanel';
@@ -194,6 +194,8 @@ function App() {
   const [inputPriority, setInputPriority] = useState<Priority>('P4'); // Default priority for new task
   const [inputDueDate, setInputDueDate] = useState(''); // YYYY-MM-DD string
   const [isInputExpanded, setIsInputExpanded] = useState(false);
+  const [isMobileComposerOpen, setIsMobileComposerOpen] = useState(false);
+  const [mobileComposerMode, setMobileComposerMode] = useState<'task' | 'note'>('task');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.LIST);
   const [openNoteId, setOpenNoteId] = useState<string | null>(null);
   const quickNoteInFlightRef = useRef(false);
@@ -469,6 +471,7 @@ function App() {
     setIsReminderPanelOpen(false);
     setIsNoteLinkerOpen(false);
     setNoteLinkQuery('');
+    setIsMobileComposerOpen(false);
     
     // DB Update
     try {
@@ -1442,6 +1445,31 @@ function App() {
     }
   }, [handleAddNote]);
 
+  const createNoteFromInput = useCallback(async () => {
+    const title = inputValue.trim();
+    if (!title) {
+      setNotification({ message: 'Escribe el nombre de la nota', type: 'error' });
+      return;
+    }
+    const now = Date.now();
+    const note: NoteDoc = {
+      id: crypto.randomUUID(),
+      title,
+      content: '',
+      folderId: null,
+      tags: [],
+      createdAt: now,
+      updatedAt: now,
+      locked: false,
+    };
+    await handleAddNote(note);
+    setInputValue('');
+    setIsMobileComposerOpen(false);
+    setMobileComposerMode('task');
+    setViewMode(ViewMode.NOTES);
+    setOpenNoteId(note.id);
+  }, [handleAddNote, inputValue]);
+
     // --- Handler: Reminder (panel actions) ---
   const handleSendReminder = async () => {
       const textToSend = (reminderText || inputValue).trim();
@@ -1676,6 +1704,87 @@ function App() {
       : null;
     const isNewTodoDropTarget = isDragOverlayVisible && dragTargetPreview?.type === 'new_todo_input';
 
+    if (viewMode === ViewMode.SYNC) {
+      return (
+        <div className="w-full max-w-3xl mx-auto space-y-4">
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 shadow-xl">
+            <p className="text-xs uppercase tracking-wider text-slate-500">Sync</p>
+            <h2 className="mt-1 text-2xl font-bold text-white">Servicios</h2>
+            <p className="mt-1 text-sm text-slate-400">Fast API, N8N y sincronizacion local.</p>
+
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <button
+                onClick={() => void handleWakeServices('manual')}
+                disabled={wakeInFlight}
+                className="rounded-lg bg-emerald-700 px-3 py-3 text-sm font-semibold text-white hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {wakeInFlight ? 'Despertando...' : 'Despertar'}
+              </button>
+              <button
+                onClick={() => void runSyncCycle('manual_button')}
+                disabled={syncInFlight}
+                className="rounded-lg bg-indigo-700 px-3 py-3 text-sm font-semibold text-white hover:bg-indigo-600 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {syncInFlight ? 'Sync...' : 'Sync ahora'}
+              </button>
+            </div>
+
+            <label className="mt-4 flex items-center gap-2 text-sm text-slate-300">
+              <input
+                type="checkbox"
+                checked={autoWakeEnabled}
+                onChange={(e) => setAutoWakeEnabled(e.target.checked)}
+              />
+              <span>Auto-ping cada {Math.max(1, Math.round(SERVICE_WAKE_INTERVAL_MS / MS_HOUR))}h</span>
+            </label>
+
+            <div className="mt-4 rounded-lg border border-slate-800 bg-slate-950/50 p-3 text-xs text-slate-400">
+              <p>Siguiente intento: <span className="text-slate-200">{nextAutoWakeLabel}</span></p>
+              {nextAutoWakeAt && autoWakeEnabled && (
+                <p className="mt-1 text-[11px] text-slate-500">{formatWakeAttempt(nextAutoWakeAt)}</p>
+              )}
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <p>Sync Neon: <span className="text-slate-200">{syncInFlight ? 'running' : 'idle'}</span></p>
+                <p>queue_size: <span className="text-slate-200">{syncStats.queueSize}</span></p>
+                <p>sync_errors: <span className="text-slate-200">{syncStats.syncErrors}</span></p>
+                <p>latency: <span className="text-slate-200">{syncStats.lastSyncLatencyMs ?? '-'}ms</span></p>
+              </div>
+              {syncStats.lastError && (
+                <p className="mt-2 break-words text-rose-300">last_error: {syncStats.lastError}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
+            <p className="text-xs uppercase tracking-wider text-slate-500">Historial</p>
+            <div className="mt-3 max-h-[45vh] overflow-y-auto space-y-2">
+              {wakeHistory.length === 0 && (
+                <p className="text-sm text-slate-500">Sin intentos todavia.</p>
+              )}
+              {wakeHistory.map((entry, idx) => (
+                <div key={`${entry.attemptedAt}-${entry.trigger}-${idx}`} className="rounded-lg border border-slate-800 bg-slate-950/40 p-3">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className={entry.trigger === 'manual' ? 'text-emerald-300' : 'text-indigo-300'}>{entry.trigger}</span>
+                    <span className="text-slate-500">{formatWakeAttempt(entry.attemptedAt)}</span>
+                  </div>
+                  <div className="mt-2 space-y-1">
+                    {entry.results.map((result) => (
+                      <div key={`${entry.attemptedAt}-${result.serviceId}`} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-slate-300">{result.serviceLabel}</span>
+                        <span className={result.status === 'sent' ? 'text-emerald-300' : 'text-rose-300'}>
+                          {result.status === 'sent' ? `enviado (${result.durationMs}ms)` : `error (${result.error || 'network_error'})`}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     if (viewMode === ViewMode.MEDICINES) {
         return (
             <MedicinePanel 
@@ -1764,7 +1873,7 @@ function App() {
     return (
         <div className="max-w-3xl mx-auto">
             {/* Input Section */}
-            <div className="mb-8">
+            <div className="mb-8 hidden sm:block">
               {viewMode === ViewMode.LIST ? (
                  <>
                   <div
@@ -1993,6 +2102,149 @@ function App() {
                   ))}
                 </div>
             )}
+
+            {viewMode === ViewMode.LIST && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileComposerMode('task');
+                    setIsMobileComposerOpen(true);
+                  }}
+                  className="fixed bottom-24 right-5 z-[65] flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-500 text-white shadow-2xl shadow-rose-950/50 transition-transform active:scale-95 sm:hidden"
+                  aria-label="Agregar tarea o nota"
+                >
+                  <PlusIcon className="h-9 w-9" />
+                </button>
+
+                {isMobileComposerOpen && (
+                  <div className="fixed inset-0 z-[90] bg-black/60 sm:hidden" onClick={() => setIsMobileComposerOpen(false)}>
+                    <div
+                      className="absolute inset-x-0 bottom-0 max-h-[78vh] overflow-y-auto rounded-t-2xl border-t border-slate-800 bg-slate-900 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-2xl"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="mb-4 flex items-center justify-between">
+                        <div className="flex rounded-xl border border-slate-800 bg-slate-950/70 p-1">
+                          {(['task', 'note'] as const).map((mode) => (
+                            <button
+                              key={mode}
+                              type="button"
+                              onClick={() => setMobileComposerMode(mode)}
+                              className={`rounded-lg px-4 py-2 text-sm font-semibold ${
+                                mobileComposerMode === mode
+                                  ? 'bg-primary-600/30 text-primary-200'
+                                  : 'text-slate-400'
+                              }`}
+                            >
+                              {mode === 'task' ? 'Tarea' : 'Nota'}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setIsMobileComposerOpen(false)}
+                          className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+                          aria-label="Cerrar"
+                        >
+                          <XMarkIcon className="h-5 w-5" />
+                        </button>
+                      </div>
+
+                      <textarea
+                        value={inputValue}
+                        onChange={(e) => setInputValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey && mobileComposerMode === 'task') {
+                            e.preventDefault();
+                            addTodo(inputValue, inputPriority);
+                          }
+                        }}
+                        placeholder={mobileComposerMode === 'task' ? 'Nombre de la tarea' : 'Nombre de la nota'}
+                        className="min-h-[132px] w-full resize-none rounded-xl border border-slate-800 bg-slate-950 p-4 text-lg font-medium text-slate-100 placeholder:text-slate-500 focus:border-primary-500/60 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                        autoFocus
+                      />
+
+                      {mobileComposerMode === 'task' && (
+                        <div className="mt-3 space-y-3">
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-3 text-sm font-semibold text-slate-300">
+                              <ClockIcon className="h-5 w-5 text-slate-400" />
+                              <span>Fecha</span>
+                              <input
+                                type="date"
+                                value={inputDueDate}
+                                onChange={(e) => setInputDueDate(e.target.value)}
+                                className="min-w-0 flex-1 bg-transparent text-xs text-slate-300 focus:outline-none"
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => (isReminderPanelOpen ? closeReminderPanel() : openReminderPanel())}
+                              className={`flex items-center justify-center gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-3 text-sm font-semibold ${
+                                isReminderPanelOpen ? 'text-primary-200' : 'text-slate-300'
+                              }`}
+                            >
+                              <BellIcon className="h-5 w-5" />
+                              Recordar
+                            </button>
+                          </div>
+
+                          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-2">
+                            <div className="mb-2 flex items-center gap-2 px-1 text-xs uppercase tracking-wider text-slate-500">
+                              <FlagIcon className="h-4 w-4" />
+                              Jerarquia
+                            </div>
+                            <div className="grid grid-cols-4 gap-2">
+                              {(['P1', 'P2', 'P3', 'P4'] as Priority[]).map((p) => (
+                                <button
+                                  key={p}
+                                  type="button"
+                                  onClick={() => setInputPriority(p)}
+                                  className={`rounded-lg px-3 py-2 text-sm font-bold ${
+                                    inputPriority === p
+                                      ? p === 'P1'
+                                        ? 'bg-rose-500/20 text-rose-300 ring-1 ring-rose-400/40'
+                                        : p === 'P2'
+                                          ? 'bg-orange-500/20 text-orange-300 ring-1 ring-orange-400/40'
+                                          : p === 'P3'
+                                            ? 'bg-blue-500/20 text-blue-300 ring-1 ring-blue-400/40'
+                                            : 'bg-slate-700 text-slate-200 ring-1 ring-slate-500/40'
+                                      : 'bg-slate-900 text-slate-500'
+                                  }`}
+                                >
+                                  {p}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="mt-4 flex items-center gap-2">
+                        <VoiceDictation
+                          onTranscript={(text) => {
+                            setInputValue((prev) => (prev ? `${prev} ${text}` : text));
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (mobileComposerMode === 'task') {
+                              addTodo(inputValue, inputPriority);
+                            } else {
+                              void createNoteFromInput();
+                            }
+                          }}
+                          className="flex-1 rounded-xl bg-primary-600 px-4 py-3 text-sm font-semibold text-white hover:bg-primary-500"
+                        >
+                          {mobileComposerMode === 'task' ? 'Guardar tarea' : 'Crear nota'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
         </div>
     );
   };
@@ -2072,8 +2324,17 @@ function App() {
     });
   }, [nowTs]);
 
+  const mobileNavItems = [
+    { id: ViewMode.LIST, label: 'Tareas', icon: ListBulletIcon },
+    { id: ViewMode.CALENDAR, label: 'Agenda', icon: CalendarIcon },
+    { id: ViewMode.SYNC, label: 'Sync', icon: SyncIcon },
+    { id: ViewMode.NOTES, label: 'Notas', icon: DocumentIcon },
+    { id: ViewMode.MEDICINES, label: 'Med', icon: PillIcon },
+    { id: ViewMode.EXPENSES, label: 'Gastos', icon: BanknotesIcon },
+  ];
+
   return (
-    <div className="flex h-screen bg-slate-950 text-slate-100 font-sans selection:bg-primary-500/30 overflow-hidden relative">
+    <div className="flex h-screen h-dvh bg-slate-950 text-slate-100 font-sans selection:bg-primary-500/30 overflow-hidden relative">
       {/* Toast Notification Layer */}
       {notification && (
         <Toast 
@@ -2083,137 +2344,6 @@ function App() {
             onClose={() => setNotification(null)} 
         />
       )}
-
-
-      {/* Mobile Service Controls - Footer */}
-      <div className="fixed bottom-4 left-4 right-4 z-[60] flex flex-col gap-2 sm:hidden">
-        <div className="relative">
-          <div className="flex flex-col gap-1">
-            <button
-              onClick={() => void handleWakeServices('manual')}
-              disabled={wakeInFlight}
-              className="px-2 py-1.5 rounded-lg bg-emerald-700 text-white hover:bg-emerald-600 disabled:opacity-60 disabled:cursor-not-allowed text-[10px] font-medium w-full"
-              title="Enviar ping a Fast API y N8N"
-            >
-              {wakeInFlight ? 'Despertando...' : 'Despertar servicio'}
-            </button>
-            <button
-              onClick={() => void runSyncCycle('manual_button')}
-              disabled={syncInFlight}
-              className="px-2 py-1.5 rounded-lg bg-indigo-700 text-white hover:bg-indigo-600 disabled:opacity-60 disabled:cursor-not-allowed text-[10px] font-medium w-full"
-              title="Sincronizar ahora con Neon"
-            >
-              {syncInFlight ? 'Sync...' : 'Sync ahora'}
-            </button>
-            <button
-              onClick={() => setIsServicePanelOpen(prev => !prev)}
-              className="px-2 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 text-slate-200 hover:bg-slate-800 text-[10px] font-medium w-full"
-              title="Abrir panel de servicio"
-            >
-              {isServicePanelOpen ? 'Ocultar' : 'Detalle'}
-            </button>
-          </div>
-
-          {isServicePanelOpen && (
-            <div className="bottom-full mb-2 left-0 right-0 w-full rounded-xl border border-slate-800 bg-slate-900/95 shadow-2xl p-3 max-h-64 overflow-y-auto">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs uppercase tracking-wider text-slate-400">Service Wake</p>
-                  <p className="text-sm text-slate-200">Fast API + N8N</p>
-                </div>
-                <button
-                  onClick={() => setIsServicePanelOpen(false)}
-                  className="text-xs text-slate-500 hover:text-white"
-                >
-                  Cerrar
-                </button>
-              </div>
-
-              <label className="mt-3 flex items-center gap-2 text-xs text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={autoWakeEnabled}
-                  onChange={(e) => setAutoWakeEnabled(e.target.checked)}
-                />
-                <span>
-                  Auto-ping cada {Math.max(1, Math.round(SERVICE_WAKE_INTERVAL_MS / MS_HOUR))}h (solo visible)
-                </span>
-              </label>
-
-              <div className="mt-2 text-xs text-slate-400">
-                <p>
-                  Siguiente intento: <span className="text-slate-200">{nextAutoWakeLabel}</span>
-                </p>
-                {nextAutoWakeAt && autoWakeEnabled && (
-                  <p className="text-[11px] text-slate-500">{formatWakeAttempt(nextAutoWakeAt)}</p>
-                )}
-              </div>
-
-              <p className="mt-2 text-[10px] text-slate-500">
-                Modo no-cors: "enviado" confirma dispatch, no estado HTTP de healthz.
-              </p>
-
-              <div className="mt-2 rounded-lg border border-slate-800 bg-slate-950/40 p-2 text-xs text-slate-400">
-                <p>
-                  Sync Neon: <span className="text-slate-200">{syncInFlight ? 'running' : 'idle'}</span>
-                </p>
-                <p>
-                  queue_size: <span className="text-slate-200">{syncStats.queueSize}</span>
-                </p>
-                <p>
-                  sync_errors: <span className="text-slate-200">{syncStats.syncErrors}</span>
-                </p>
-                <p>
-                  sync_latency: <span className="text-slate-200">{syncStats.lastSyncLatencyMs ?? '-'}ms</span>
-                </p>
-                {syncStats.lastError && (
-                  <p className="text-rose-300 break-words">
-                    last_error: {syncStats.lastError}
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-3 max-h-32 overflow-y-auto space-y-2">
-                {wakeHistory.length === 0 && (
-                  <p className="text-xs text-slate-500">Sin intentos todavia.</p>
-                )}
-                {wakeHistory.map((entry, idx) => (
-                  <div
-                    key={`${entry.attemptedAt}-${entry.trigger}-${idx}`}
-                    className="rounded-lg border border-slate-800 bg-slate-950/40 p-2"
-                  >
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span
-                        className={`uppercase tracking-wide ${
-                          entry.trigger === 'manual' ? 'text-emerald-300' : 'text-indigo-300'
-                        }`}
-                      >
-                        {entry.trigger}
-                      </span>
-                      <span className="text-slate-500">{formatWakeAttempt(entry.attemptedAt)}</span>
-                    </div>
-                    <div className="mt-2 space-y-1">
-                      {entry.results.map((result) => (
-                        <div
-                          key={`${entry.attemptedAt}-${result.serviceId}`}
-                          className="flex items-center justify-between gap-2 text-xs"
-                        >
-                          <span className="text-slate-300">{result.serviceLabel}</span>
-                          <span className={result.status === 'sent' ? 'text-emerald-300' : 'text-rose-300'}>
-                            {result.status === 'sent'
-                              ? `enviado (${result.durationMs}ms)`
-                              : `error (${result.error || 'network_error'})`}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
 
       {/* Desktop Service Controls - Top Right */}
       <div className="fixed top-4 right-4 z-[70] flex items-start gap-2 max-sm:hidden">
@@ -2346,27 +2476,29 @@ function App() {
       </div>
 
       {/* Sidebar Navigation */}
-      <Sidebar 
-        currentView={viewMode} 
-        setViewMode={setViewMode} 
-        currentPriorityFilter={filterPriority}
-        setPriorityFilter={setFilterPriority}
-        noteFolders={noteFolders}
-        notes={notes}
-      />
+      <div className="hidden md:flex">
+        <Sidebar
+          currentView={viewMode}
+          setViewMode={setViewMode}
+          currentPriorityFilter={filterPriority}
+          setPriorityFilter={setFilterPriority}
+          noteFolders={noteFolders}
+          notes={notes}
+        />
+      </div>
 
       {/* Main Content Area */}
-      <main className="flex-1 overflow-y-auto p-6 pt-12 scroll-smooth sm:pt-12 md:pt-12 lg:pt-12 xl:pt-12">
+      <main className="min-w-0 w-full flex-1 overflow-y-auto overflow-x-hidden p-4 pt-6 pb-28 scroll-smooth md:p-6 md:pt-12 md:pb-6">
            {/* Page Title (dynamic based on view) */}
            {viewMode === ViewMode.LIST && (
-               <div className="max-w-3xl mx-auto mb-8">
-                   <div className="flex items-center justify-between mb-2">
-                       <div>
-                           <h2 className="text-3xl font-bold text-white mb-1 bg-gradient-to-r from-primary-400 to-indigo-400 bg-clip-text text-transparent inline-block">
-                               todo app
+               <div className="w-full max-w-3xl mx-auto mb-6 md:mb-8">
+                   <div className="flex items-start justify-between gap-3 mb-2">
+                       <div className="min-w-0">
+                           <h2 className="text-2xl font-bold text-white mb-1 bg-gradient-to-r from-primary-400 to-indigo-400 bg-clip-text text-transparent inline-block sm:text-3xl">
+                               Bandeja de entrada
                            </h2>
-                           <p className="text-slate-400 text-sm">
-                               {filterPriority === 'ALL' ? 'lista de tareas con calendario y programacion' : `Showing ${filterPriority} Priority Tasks`}
+                           <p className="text-slate-400 text-sm leading-snug">
+                               {filterPriority === 'ALL' ? 'Tareas en orden jerarquico' : `Prioridad ${filterPriority}`}
                            </p>
                        </div>
                        <div className="relative">
@@ -2384,7 +2516,7 @@ function App() {
                            </button>
 
                            {notificationCenterOpen && (
-                               <div className="absolute top-full mt-2 right-0 w-80 max-h-96 overflow-y-auto rounded-xl border border-slate-800 bg-slate-900/95 shadow-2xl p-3 z-[80]">
+                               <div className="fixed left-4 right-4 top-20 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-800 bg-slate-900/95 shadow-2xl p-3 z-[80] sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 sm:max-h-96">
                                    <div className="flex items-center justify-between mb-2">
                                        <p className="text-xs uppercase tracking-wider text-slate-400">Notificaciones</p>
                                        <button
@@ -2451,8 +2583,8 @@ function App() {
            )}
 
            {viewMode === ViewMode.BRAINSTORM && (
-                <div className="max-w-3xl mx-auto mb-8">
-                    <h2 className="text-3xl font-bold text-white mb-1 bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent inline-block">
+                <div className="w-full max-w-3xl mx-auto mb-6 md:mb-8">
+                    <h2 className="text-2xl font-bold text-white mb-1 bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent inline-block sm:text-3xl">
                         AI Planner
                     </h2>
                     <p className="text-slate-400 text-sm">Let Gemini help you plan your next project.</p>
@@ -2461,6 +2593,30 @@ function App() {
 
            {renderContent()}
       </main>
+
+      <nav className="fixed inset-x-0 bottom-0 z-[70] border-t border-slate-800 bg-slate-950/95 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-2 backdrop-blur md:hidden">
+        <div className="grid grid-cols-6 gap-1">
+          {mobileNavItems.map((item) => {
+            const isActive = viewMode === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setViewMode(item.id)}
+                className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-medium transition-colors ${
+                  isActive
+                    ? 'bg-primary-600/20 text-primary-300'
+                    : 'text-slate-400 hover:bg-slate-900 hover:text-slate-100'
+                }`}
+                aria-current={isActive ? 'page' : undefined}
+              >
+                <item.icon className="h-5 w-5" />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {isDragOverlayVisible && (
         <div className="fixed inset-0 z-[80] pointer-events-none bg-indigo-500/10 border-2 border-dashed border-indigo-400/70 flex items-center justify-center">
