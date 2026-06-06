@@ -198,6 +198,7 @@ function App() {
   const [isMobileComposerOpen, setIsMobileComposerOpen] = useState(false);
   const [mobileComposerMode, setMobileComposerMode] = useState<'task' | 'note'>('task');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.LIST);
+  const [mobileOpenTodoId, setMobileOpenTodoId] = useState<string | null>(null);
   const [openNoteId, setOpenNoteId] = useState<string | null>(null);
   const quickNoteInFlightRef = useRef(false);
   const lastDailyTopHashRef = useRef('');
@@ -519,7 +520,14 @@ function App() {
     }
   }, [todos]);
 
+  useEffect(() => {
+    if (mobileOpenTodoId && !todos.some((todo) => todo.id === mobileOpenTodoId)) {
+      setMobileOpenTodoId(null);
+    }
+  }, [mobileOpenTodoId, todos]);
+
   const handleOpenNote = useCallback((noteId: string) => {
+    setMobileOpenTodoId(null);
     setOpenNoteId(noteId);
     setViewMode(ViewMode.NOTES);
   }, []);
@@ -1117,6 +1125,22 @@ function App() {
     setTodos((prev) => prev.map((item) => (item.id === updatedTodo.id ? updatedTodo : item)));
     return newAttachments.length;
   }, [todos]);
+
+  const handleAttachTodoFiles = useCallback(async (todoId: string, files: File[]) => {
+    try {
+      const count = await attachFilesToTodo(todoId, files);
+      setNotification({
+        message: `${count} adjunto${count === 1 ? '' : 's'} vinculado${count === 1 ? '' : 's'} a la tarea.`,
+        type: 'success',
+      });
+    } catch (error) {
+      console.error('No se pudieron adjuntar archivos a la tarea', error);
+      setNotification({
+        message: error instanceof Error ? error.message : 'No se pudieron adjuntar archivos a la tarea.',
+        type: 'error',
+      });
+    }
+  }, [attachFilesToTodo]);
 
   const attachFilesToNote = useCallback(async (noteId: string, files: File[]) => {
     const note = notes.find((item) => item.id === noteId);
@@ -1872,6 +1896,9 @@ function App() {
 
         return (b.createdAt || 0) - (a.createdAt || 0);
     });
+    const mobileOpenTodo = mobileOpenTodoId
+      ? sortedTodos.find((todo) => todo.id === mobileOpenTodoId) || null
+      : null;
 
     return (
         <div className="max-w-3xl mx-auto">
@@ -2082,8 +2109,28 @@ function App() {
             )}
 
             {/* List */}
+            {viewMode === ViewMode.LIST && mobileOpenTodo && (
+              <div className="animate-in fade-in slide-in-from-right-2 duration-300 pb-20 sm:hidden">
+                <TodoItem
+                  key={mobileOpenTodo.id}
+                  todo={mobileOpenTodo}
+                  onUpdate={handleUpdateTodo}
+                  onDelete={deleteTodo}
+                  notes={notes}
+                  noteFolders={noteFolders}
+                  onOpenNote={handleOpenNote}
+                  onOpenAttachment={openAttachment}
+                  onDeleteAttachment={removeTodoAttachment}
+                  onAttachFiles={handleAttachTodoFiles}
+                  onCloseMobileDetail={() => setMobileOpenTodoId(null)}
+                  isMobileDetail
+                  isDropTarget={dragTargetTodoId === mobileOpenTodo.id}
+                />
+              </div>
+            )}
+
             {viewMode === ViewMode.LIST && (
-                <div className="space-y-1 animate-in fade-in slide-in-from-bottom-2 duration-500 pb-20">
+                <div className={`space-y-1 animate-in fade-in slide-in-from-bottom-2 duration-500 pb-20 ${mobileOpenTodo ? 'max-sm:hidden' : ''}`}>
                   {filteredTodos.length === 0 && (
                      <div className="text-center py-12 text-slate-600">
                        <p>{todos.length === 0 ? "No tasks yet." : "No tasks found with this filter."}</p>
@@ -2100,13 +2147,15 @@ function App() {
                       onOpenNote={handleOpenNote}
                       onOpenAttachment={openAttachment}
                       onDeleteAttachment={removeTodoAttachment}
+                      onAttachFiles={handleAttachTodoFiles}
+                      onOpenMobileDetail={() => setMobileOpenTodoId(todo.id)}
                       isDropTarget={dragTargetTodoId === todo.id}
                     />
                   ))}
                 </div>
             )}
 
-            {viewMode === ViewMode.LIST && (
+            {viewMode === ViewMode.LIST && !mobileOpenTodo && (
               <>
                 <button
                   type="button"
@@ -2605,7 +2654,10 @@ function App() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setViewMode(item.id)}
+                onClick={() => {
+                  setMobileOpenTodoId(null);
+                  setViewMode(item.id);
+                }}
                 className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-medium transition-colors ${
                   isActive
                     ? 'bg-primary-600/20 text-primary-300'
